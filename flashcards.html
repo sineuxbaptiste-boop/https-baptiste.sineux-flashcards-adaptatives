@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flashcards Adaptatives</title>
+
+<style>
+body{
+    font-family:Arial, sans-serif;
+    max-width:1000px;
+    margin:auto;
+    padding:20px;
+    background:#f5f5f5;
+}
+
+h1{
+    text-align:center;
+}
+
+.card{
+    background:white;
+    border-radius:15px;
+    min-height:180px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:30px;
+    font-size:1.6rem;
+    cursor:pointer;
+    box-shadow:0 4px 10px rgba(0,0,0,0.15);
+    margin-bottom:20px;
+}
+
+.buttons{
+    text-align:center;
+    display:none;
+}
+
+button{
+    padding:12px 20px;
+    margin:5px;
+    font-size:1rem;
+    cursor:pointer;
+}
+
+.correct{
+    background:#4CAF50;
+    color:white;
+    border:none;
+}
+
+.incorrect{
+    background:#f44336;
+    color:white;
+    border:none;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:30px;
+    background:white;
+}
+
+th, td{
+    border:1px solid #ccc;
+    padding:8px;
+    text-align:center;
+}
+
+.acquired{
+    background:#d4edda;
+}
+
+.progress{
+    font-size:1.2rem;
+    text-align:center;
+    margin-bottom:15px;
+}
+</style>
+</head>
+<body>
+
+<h1>Révision Adaptative</h1>
+
+<div class="progress" id="progress"></div>
+
+<div class="card" id="card">
+Chargement...
+</div>
+
+<div class="buttons" id="buttons">
+    <button class="correct" onclick="validate(true)">
+        ✅ Correct
+    </button>
+
+    <button class="incorrect" onclick="validate(false)">
+        ❌ Incorrect
+    </button>
+</div>
+
+<div id="stats"></div>
+
+<script>
+
+const initialCards = [
+
+{
+title:"EL1: Les Fausses Confidences",
+question:"Comment Araminte joue-t-elle avec le coeur de Dorante ?"
+},
+
+{
+title:"EL2: Retrouvailles Camille et Perdican",
+question:"Comment Camille et Perdican déjouent-ils les desseins du Baron ?"
+},
+
+{
+title:"EL3: Badinage à la fontaine",
+question:"Comment Perdican met-il en scène sa vengeance envers Camille ?"
+},
+
+{
+title:"EL4: Mort de Rosette",
+question:"En quoi ce dénouement illustre-t-il le titre de la pièce ?"
+},
+
+{
+title:"EL5: Les Liaisons Dangereuses",
+question:"En quoi la Marquise de Merteuil est-elle un personnage ambigu ?"
+},
+
+{
+title:"EL6: Première rencontre Manon et Des Grieux",
+question:"En quoi cette première rencontre peut-elle être qualifiée de coup de foudre ?"
+},
+
+{
+title:"EL7: Deuxième rencontre Manon et Des Grieux",
+question:"En quoi cette scène de retrouvailles repose-t-elle sur un second coup de foudre ?"
+},
+
+{
+title:"EL8: Mort de Manon Lescaut",
+question:"En quoi ce dénouement tragique met-il fin à la félicité de Des Grieux ?"
+},
+
+{
+title:"EL9: Zone, Guillaume Apollinaire",
+question:"D'où vient la modernité poétique de ce poème ?"
+},
+
+{
+title:"EL10: Le Mal",
+question:"Comment se manifeste la révolte de Rimbaud dans ce poème ?"
+},
+
+{
+title:"EL11: Ma Bohème (Fantaisie)",
+question:"En quoi Rimbaud fait-il preuve d'émancipation créatrice dans ce poème ?"
+},
+
+{
+title:"EL12: Vénus Anadyomène",
+question:"En quoi ce poème peut-il être qualifié de réécriture parodique ?"
+},
+
+{
+title:"EL13: Le Loup et le Chien",
+question:"Comment Jean de La Fontaine défend-il la liberté dans cette fable ?"
+},
+
+{
+title:"EL14: La Harangue aux peuples",
+question:"En quoi La Boétie interpelle-t-il le peuple dans ce texte ?"
+},
+
+{
+title:"EL15: La figure tyrannique",
+question:"Comment La Boétie décrit-il le tyran et le pouvoir tyrannique ?"
+},
+
+{
+title:"EL16: Le rôle de l'habitude",
+question:"En quoi l'habitude est-elle décrite ici comme la cause principale de la servitude ?"
+}
+
+];
+
+let cards = JSON.parse(localStorage.getItem("cardsProgress"));
+
+if(!cards){
+    cards = initialCards.map(c => ({
+        ...c,
+        success:0,
+        fail:0
+    }));
+}
+
+let currentCard = null;
+let showingAnswer = false;
+
+function save(){
+    localStorage.setItem(
+        "cardsProgress",
+        JSON.stringify(cards)
+    );
+}
+
+function getWeight(card){
+
+    if(card.success >= 5){
+        return 1 + card.fail;
+    }
+
+    return (
+        10
+        + card.fail * 5
+        - card.success * 2
+    );
+}
+
+function drawCard(){
+
+    let totalWeight = cards.reduce(
+        (sum, card) => sum + getWeight(card),
+        0
+    );
+
+    let random = Math.random() * totalWeight;
+
+    for(const card of cards){
+
+        random -= getWeight(card);
+
+        if(random <= 0){
+            currentCard = card;
+            break;
+        }
+    }
+
+    showingAnswer = false;
+
+    document.getElementById("card").innerHTML =
+        currentCard.title;
+
+    document.getElementById("buttons").style.display =
+        "none";
+
+    updateStats();
+}
+
+document.getElementById("card")
+.addEventListener("click", () => {
+
+    if(showingAnswer) return;
+
+    showingAnswer = true;
+
+    document.getElementById("card").innerHTML =
+        currentCard.question;
+
+    document.getElementById("buttons").style.display =
+        "block";
+});
+
+function validate(correct){
+
+    if(correct){
+        currentCard.success++;
+    }else{
+        currentCard.fail++;
+    }
+
+    save();
+    drawCard();
+}
+
+function updateStats(){
+
+    let acquired =
+        cards.filter(c => c.success >= 5).length;
+
+    document.getElementById("progress")
+        .innerHTML =
+        "Cartes acquises : "
+        + acquired
+        + " / "
+        + cards.length;
+
+    let html = `
+    <table>
+        <tr>
+            <th>Carte</th>
+            <th>🟢</th>
+            <th>❌</th>
+            <th>Statut</th>
+        </tr>
+    `;
+
+    cards.forEach(card => {
+
+        const acquired =
+            card.success >= 5;
+
+        html += `
+        <tr class="${acquired ? 'acquired' : ''}">
+            <td>${card.title}</td>
+            <td>${card.success}</td>
+            <td>${card.fail}</td>
+            <td>
+                ${acquired ? 'Acquise' : 'En cours'}
+            </td>
+        </tr>
+        `;
+    });
+
+    html += "</table>";
+
+    document.getElementById("stats").innerHTML =
+        html;
+}
+
+drawCard();
+
+</script>
+
+</body>
+</html>
